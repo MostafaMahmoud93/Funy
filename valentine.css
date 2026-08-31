@@ -1,0 +1,726 @@
+/* =========================================================
+   هل تخرجين معي؟
+   بطاقة واحدة، سبع خطوات، وكثير من اللون الزهري.
+
+   ملاحظة: لا تُستخدم letter-spacing مع النص العربي أبدًا —
+   فهي تفكّ اتصال الحروف. المسافات هنا للأرقام اللاتينية فقط.
+   ========================================================= */
+
+:root {
+  --bg-0: #0a0509;
+  --bg-1: #170a14;
+
+  --card: rgba(30, 15, 27, 0.58);
+  --card-line: rgba(255, 255, 255, 0.075);
+
+  --ink: #f7eff5;
+  --ink-dim: #c6b3c3;
+  --ink-faint: #8e7c8b;
+
+  --pink: #ff4f96;
+  --pink-lit: #ff85b8;
+  --pink-deep: #b81f5e;
+
+  /* خطّ عربي مرن للعناوين، وآخر واضح للنصوص */
+  --script: "Aref Ruqaa", "Amiri", "Traditional Arabic", serif;
+  --sans: "Cairo", "Segoe UI", "Tahoma", system-ui, sans-serif;
+
+  --r-card: 30px;
+  --r-chip: 16px;
+
+  --ease: cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  padding: 20px;
+  display: grid;
+  place-items: center;
+  font-family: var(--sans);
+  color: var(--ink);
+  background:
+    radial-gradient(1100px 720px at 84% 6%, #3d1033 0%, transparent 58%),
+    radial-gradient(900px 700px at 10% 84%, #4d1a20 0%, transparent 60%),
+    radial-gradient(700px 500px at 22% 12%, #2a0d2c 0%, transparent 62%),
+    linear-gradient(195deg, var(--bg-0), var(--bg-1) 48%, #100811);
+  overflow: hidden;
+}
+
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* ---------- قلوب تتصاعد خلف البطاقة ---------- */
+
+.hearts {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.hearts svg {
+  position: absolute;
+  bottom: -60px;
+  fill: var(--pink);
+  opacity: 0;
+  animation: drift linear infinite;
+}
+
+@keyframes drift {
+  0%   { opacity: 0;   transform: translateY(0) scale(.7) rotate(0deg); }
+  12%  { opacity: .5; }
+  70%  { opacity: .32; }
+  100% { opacity: 0;   transform: translateY(-105vh) scale(1) rotate(-22deg); }
+}
+
+/* ---------- البطاقة ---------- */
+
+.card {
+  position: relative;
+  z-index: 1;
+  width: min(460px, 100%);
+  height: min(710px, calc(100dvh - 40px));
+  padding: 22px 26px 30px;
+  border: 1px solid var(--card-line);
+  border-radius: var(--r-card);
+  background: var(--card);
+  backdrop-filter: blur(22px) saturate(1.2);
+  -webkit-backdrop-filter: blur(22px) saturate(1.2);
+  box-shadow:
+    0 40px 90px -30px rgba(0, 0, 0, .8),
+    0 0 0 1px rgba(255, 255, 255, .03) inset,
+    0 1px 0 rgba(255, 255, 255, .06) inset;
+  overflow: visible; /* زرّ «لا» مسموح له بالخروج عن الحدود */
+}
+
+/* ---------- شريط التقدّم ---------- */
+/* في الاتجاه من اليمين إلى اليسار يبدأ الامتلاء من اليمين تلقائيًا */
+
+.progress {
+  display: flex;
+  gap: 7px;
+  height: 3px;
+  margin-bottom: 14px;
+}
+
+.progress i {
+  flex: 1;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, .085);
+  transition: background .5s var(--ease);
+}
+
+.progress i.is-on {
+  background: linear-gradient(270deg, var(--pink-deep), var(--pink));
+  box-shadow: 0 0 12px -2px var(--pink);
+}
+
+/* ---------- رجوع ---------- */
+
+.back {
+  position: absolute;
+  top: 40px;
+  inset-inline-start: 26px;
+  z-index: 3;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: var(--ink-faint);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition: color .2s;
+}
+
+.back:hover, .back:focus-visible { color: var(--ink-dim); }
+
+/* ---------- الخطوات ---------- */
+
+.steps {
+  position: relative;
+  height: calc(100% - 17px);
+}
+
+.step {
+  position: absolute;
+  inset: 0;
+  display: none;
+  grid-template-columns: 1fr;
+  align-content: center;
+  justify-items: center;
+  gap: 0;
+  text-align: center;
+}
+
+.step.is-active { display: grid; }
+
+/* خطوة «متى» وحدها قد يطول محتواها، فتُمرَّر. بقية الخطوات تبقى بفائض
+   مرئي لأن زرّ «لا» يخرج عن حدودها. */
+#step-when {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, .16) transparent;
+}
+/* بالمحاذاة إلى الأعلى يبقى كل المحتوى في متناول التمرير.
+   الحشوة العلوية تُبعده عن زرّ «رجوع». */
+#step-when.is-tall { align-content: start; padding: 30px 0 4px; }
+
+/* كل عنصر يهبط بعد الذي قبله بلحظة */
+.step.is-active > * { animation: rise .5s var(--ease) both; }
+.step.is-active > *:nth-child(1) { animation-delay: .00s; }
+.step.is-active > *:nth-child(2) { animation-delay: .07s; }
+.step.is-active > *:nth-child(3) { animation-delay: .14s; }
+.step.is-active > *:nth-child(4) { animation-delay: .21s; }
+.step.is-active > *:nth-child(5) { animation-delay: .28s; }
+.step.is-active > *:nth-child(6) { animation-delay: .35s; }
+.step.is-active > *:nth-child(7) { animation-delay: .42s; }
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* وهي خارجة لا ينبغي أن تستجيب للنقر */
+.step.is-leaving { pointer-events: none; }
+.step.is-leaving > * { animation: sink .26s ease-in both; }
+
+@keyframes sink {
+  from { opacity: 1; transform: none; }
+  to   { opacity: 0; transform: translateY(-12px); }
+}
+
+/* ---------- الرسوم ---------- */
+
+.art {
+  margin: 0 0 6px;
+  width: min(300px, 88%);
+}
+
+.art--tall { width: min(340px, 100%); }
+
+/* «متى» تحمل صفَّي أيام وصفَّ أوقات ورسالة اعتذار محتملة، فرسمها أصغر */
+#step-when .art { width: min(205px, 62%); }
+
+.art-svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+.bob { animation: bob 3.4s ease-in-out infinite; transform-origin: 50% 100%; }
+
+@keyframes bob {
+  50% { transform: translateY(-7px); }
+}
+
+/* ألوان الفراء، تُمرَّر إلى رمز الدبّ عبر الخصائص المخصّصة */
+.fur-cream {
+  --fur: #faf3e9;
+  --inner: #f7c3ce;
+  --muzzle: #fffdf8;
+  --cheek: #f79cb4;
+  --eye: #3c2a2b;
+}
+
+.fur-brown {
+  --fur: #b98259;
+  --inner: #e9a9a2;
+  --muzzle: #e8c7a4;
+  --cheek: #d9836f;
+  --eye: #3a2622;
+}
+
+.glyph { fill: var(--pink); }
+
+.heart-a { fill: #ff5f9e; animation: pop 2.6s ease-in-out infinite; transform-origin: center; }
+.heart-b { fill: #ff8dbd; animation: pop 2.6s ease-in-out .5s infinite; transform-origin: center; }
+.heart-c { fill: #ffb3d1; animation: pop 2.6s ease-in-out 1s infinite; transform-origin: center; }
+
+@keyframes pop {
+  0%, 100% { transform: scale(.86); opacity: .75; }
+  50%      { transform: scale(1.08); opacity: 1; }
+}
+
+.big-heart { fill: #f280a8; filter: drop-shadow(0 12px 26px rgba(255, 79, 150, .35)); }
+
+.steam { fill: #ffa9cb; }
+.steam-1 { animation: steam 2.8s ease-in-out infinite; }
+.steam-2 { animation: steam 2.8s ease-in-out .45s infinite; }
+.steam-3 { animation: steam 2.8s ease-in-out .9s infinite; }
+
+@keyframes steam {
+  0%   { opacity: 0;   transform: translateY(6px) scale(.7); }
+  40%  { opacity: .95; }
+  100% { opacity: 0;   transform: translateY(-16px) scale(1.05); }
+}
+
+/* ---------- النصوص ---------- */
+/* العربية تحتاج ارتفاع سطر أوسع، ولا تحتاج تباعد حروف */
+
+.script {
+  margin: 4px 0 10px;
+  max-width: 100%;
+  font-family: var(--script);
+  font-weight: 700;
+  font-size: clamp(27px, 7.4vw, 35px);
+  line-height: 1.6;
+  color: #ffe3ef;
+  text-shadow: 0 2px 18px rgba(255, 79, 150, .3);
+  text-wrap: balance;
+}
+
+.script--lg { font-size: clamp(30px, 8.2vw, 39px); }
+
+.sub {
+  margin: 0 0 22px;
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--ink-dim);
+}
+
+.hint {
+  margin: 13px 0 10px;
+  font-size: 14px;
+  color: var(--ink-faint);
+}
+
+.eyebrow {
+  margin: 0 0 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-faint);
+}
+
+/* ---------- الأزرار ---------- */
+
+.answers {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 30px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  color: #fff;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform .45s var(--ease), box-shadow .3s, opacity .3s, background .3s;
+}
+
+.btn--sm { padding: 11px 20px; font-size: 14.5px; }
+
+.btn--yes {
+  background: linear-gradient(180deg, var(--pink-lit), var(--pink) 55%, #e93b83);
+  box-shadow: 0 10px 30px -8px rgba(255, 79, 150, .75), 0 1px 0 rgba(255, 255, 255, .4) inset;
+  transform: scale(var(--grow, 1));
+  transform-origin: center;
+}
+
+.btn--yes:hover { box-shadow: 0 14px 36px -8px rgba(255, 79, 150, .9), 0 1px 0 rgba(255, 255, 255, .5) inset; }
+.btn--yes:active { filter: brightness(.95); }
+
+.btn--no {
+  background: rgba(255, 255, 255, .085);
+  color: var(--ink);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .07) inset;
+  transform: translate(var(--nx, 0px), var(--ny, 0px)) scale(var(--ns, 1));
+}
+
+/* بعد أن يهرب يتوقّف عن أخذ مساحة، فيستقرّ «نعم» في الوسط.
+   المواضع هنا فيزيائية عن قصد، لأن حساب الإزاحة في جافاسكربت
+   يقيس بالبكسل الفيزيائي لا المنطقي. */
+.btn--no.is-loose {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  margin-left: -40px;
+}
+
+.btn--no.is-gone { opacity: 0; pointer-events: none; }
+
+.btn--ghost {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .16) inset;
+}
+
+.btn--ghost:hover { background: rgba(255, 255, 255, .06); }
+
+.btn .icon { width: 17px; height: 17px; }
+
+.restart {
+  margin-top: 16px;
+  padding: 6px;
+  border: 0;
+  background: none;
+  color: var(--ink-faint);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: color .2s;
+}
+
+.restart:hover { color: var(--ink-dim); }
+
+:where(button):focus-visible {
+  outline: 2px solid var(--pink-lit);
+  outline-offset: 3px;
+}
+
+/* ---------- أزرار الخيارات ---------- */
+
+.grid {
+  display: grid;
+  gap: 11px;
+  width: 100%;
+}
+
+.grid--2 { grid-template-columns: repeat(2, 1fr); }
+.grid--3 { grid-template-columns: repeat(3, 1fr); }
+.grid--4 { grid-template-columns: repeat(4, 1fr); }
+
+.opt {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 255, 255, .06);
+  border-radius: var(--r-chip);
+  background: rgba(255, 255, 255, .04);
+  font: inherit;
+  color: var(--ink);
+  text-align: start;
+  cursor: pointer;
+  transition: transform .2s var(--ease), background .2s, border-color .2s, box-shadow .3s;
+}
+
+.opt:hover {
+  background: rgba(255, 255, 255, .075);
+  border-color: rgba(255, 255, 255, .12);
+  transform: translateY(-2px);
+}
+
+.opt[aria-checked="true"] {
+  border-color: var(--pink);
+  background: linear-gradient(180deg, rgba(255, 79, 150, .22), rgba(255, 79, 150, .1));
+  box-shadow: 0 8px 26px -10px rgba(255, 79, 150, .85);
+}
+
+.opt .icon {
+  width: 19px;
+  height: 19px;
+  margin-bottom: 2px;
+  color: var(--pink-lit);
+}
+
+.opt .lbl { font-size: 15.5px; font-weight: 600; line-height: 1.5; }
+.opt .sub-lbl { font-size: 12.5px; color: var(--ink-faint); line-height: 1.5; }
+
+.opt--center { justify-items: center; text-align: center; gap: 0; }
+.opt--center .lbl { font-size: 14.5px; }
+.opt--center .sub-lbl { font-size: 12px; }
+
+/* أربعة في صفّ واحد ضيّق — يبقى كل نص في سطر */
+.grid--4 .opt { padding: 11px 6px; }
+.grid--4 .opt .lbl { font-size: 13.5px; white-space: nowrap; }
+.grid--4 .opt .sub-lbl { font-size: 11.5px; }
+
+/* الأيقونات خطية لا مملوءة. بدون هذه القاعدة تظهر كمربعات ونقاط سوداء. */
+.icon {
+  display: block;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.reveal { width: 100%; animation: rise .45s var(--ease) both; }
+
+/* ---------- الاعتذار عن وقت غير متاح ---------- */
+
+.busy {
+  margin: 12px 0 0;
+  padding: 11px 15px;
+  border: 1px solid rgba(255, 79, 150, .3);
+  border-radius: 14px;
+  background: rgba(255, 79, 150, .1);
+  font-size: 13.5px;
+  line-height: 1.85;
+  color: #ffd2e4;
+  text-align: center;
+  animation: rise .35s var(--ease) both;
+}
+
+/* الزرّ يهتزّ رفضًا، ثم يعود كما كان */
+.opt.is-refused {
+  animation: refuse .45s ease;
+  border-color: rgba(255, 79, 150, .5);
+}
+
+@keyframes refuse {
+  0%, 100% { transform: translateX(0); }
+  20%      { transform: translateX(-6px); }
+  40%      { transform: translateX(5px); }
+  60%      { transform: translateX(-3px); }
+  80%      { transform: translateX(2px); }
+}
+
+/* ---------- تذكرة الموعد ---------- */
+/* الحواف منطقية، فينقلب الكعب إلى اليمين مع اتجاه الصفحة */
+
+.step--pass .script { margin-bottom: 16px; }
+
+.ticket {
+  display: flex;
+  width: 100%;
+  margin-bottom: 14px;
+  border-radius: 18px;
+  overflow: hidden;
+  color: #3a1526;
+  background: linear-gradient(160deg, #fff1f6, #ffdcea 60%, #ffd0e2);
+  box-shadow: 0 22px 50px -22px rgba(255, 79, 150, .6), 0 1px 0 rgba(255, 255, 255, .7) inset;
+}
+
+.ticket__stub {
+  position: relative;
+  flex: 0 0 104px;
+  padding: 12px 8px 11px;
+  text-align: center;
+  background: linear-gradient(180deg, #ffdcea, #ffc6dd);
+  border-inline-end: 2px dashed rgba(58, 21, 38, .28);
+}
+
+/* القضمتان الصغيرتان عند خطّ التمزيق */
+.ticket__stub::before,
+.ticket__stub::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: -7px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--bg-1);
+}
+
+.ticket__stub::before { top: -6px; }
+.ticket__stub::after  { bottom: -6px; }
+
+.stub-art { display: block; width: 72px; margin: 0 auto 2px; overflow: visible; }
+
+/* دبّ أبيض على كعب زهري يحتاج لوحته الخاصة ليبقى واضحًا */
+.stub-bear {
+  --fur: #fffdfd;
+  --inner: #ffc3d4;
+  --muzzle: #fff;
+  --cheek: #ff9ab6;
+  --eye: #7a3a52;
+  filter: drop-shadow(0 2px 3px rgba(184, 31, 94, .3));
+}
+
+.stub-heart { fill: #ff5f9e; filter: drop-shadow(0 2px 4px rgba(184, 31, 94, .35)); }
+
+.ticket__admit {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #b0416b;
+}
+
+.ticket__no {
+  margin: 1px 0 0;
+  font-size: 11px;
+  color: #c07a95;
+}
+
+.ticket__rows {
+  flex: 1;
+  margin: 0;
+  padding: 13px 15px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: center;
+  gap: 5px 12px;
+  text-align: start;
+}
+
+.ticket__rows dt {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #bb567f;
+  align-self: center;
+  white-space: nowrap;
+}
+
+.ticket__rows dd {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #48182b;
+}
+
+.countdown {
+  margin: 0 0 18px;
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+}
+
+.countdown__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-faint);
+}
+
+.countdown__time {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 16.5px;
+  font-weight: 600;
+  color: #ffd9e8;
+}
+
+/* الساعة تبقى بترتيبها من اليسار إلى اليمين داخل سطر عربي */
+.cd-clock {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-variant-numeric: tabular-nums;
+}
+
+.answers--pass { gap: 10px; }
+
+/* ---------- التقويم ---------- */
+/* الشبكة تُرتَّب من اليمين إلى اليسار تلقائيًا مع اتجاه الصفحة */
+
+.step--cal .script { margin-bottom: 16px; }
+
+.cal {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  width: 100%;
+  margin-bottom: 18px;
+}
+
+.cal__dow {
+  padding-bottom: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-faint);
+  text-align: center;
+}
+
+.cal__cell {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .045);
+  font-size: 13.5px;
+  color: var(--ink-dim);
+  animation: rise .4s var(--ease) both;
+  animation-delay: calc(var(--row, 0) * .07s + .12s);
+}
+
+.cal__cell--empty { background: none; }
+
+.cal__cell--pick {
+  background: linear-gradient(180deg, var(--pink-lit), var(--pink));
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 8px 22px -8px rgba(255, 79, 150, .95);
+}
+
+.sub--cal { margin-bottom: 20px; max-width: 32ch; line-height: 1.9; }
+.sub--cal b { color: var(--pink-lit); font-weight: 600; }
+
+/* ---------- التنبيه ---------- */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  z-index: 5;
+  margin: 0;
+  padding: 11px 20px;
+  border-radius: 999px;
+  background: rgba(20, 10, 18, .92);
+  border: 1px solid rgba(255, 255, 255, .1);
+  font-size: 14px;
+  color: var(--ink);
+  opacity: 0;
+  transform: translate(-50%, 12px);
+  pointer-events: none;
+  transition: opacity .25s, transform .25s var(--ease);
+}
+
+.toast--on { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- انفجار قلوب عند «نعم» ---------- */
+
+.burst {
+  position: fixed;
+  z-index: 4;
+  pointer-events: none;
+  fill: var(--pink);
+  animation: burst .95s ease-out forwards;
+}
+
+@keyframes burst {
+  from { opacity: 1; transform: translate(-50%, -50%) scale(.4); }
+  to   { opacity: 0; transform: translate(calc(-50% + var(--bx)), calc(-50% + var(--by))) scale(1.1) rotate(var(--br)); }
+}
+
+/* ---------- شاشات قصيرة ---------- */
+
+@media (max-height: 760px) {
+  .art { width: min(230px, 74%); margin-bottom: 2px; }
+  .art--tall { width: min(262px, 82%); }
+  .script { font-size: clamp(24px, 6.6vw, 30px); margin-bottom: 6px; }
+  .sub { margin-bottom: 16px; }
+}
+
+@media (max-width: 400px) {
+  body { padding: 10px; }
+  .card { padding: 18px 18px 24px; border-radius: 24px; }
+  .back { inset-inline-start: 18px; }
+  .art { width: min(200px, 66%); }
+  .art--tall { width: min(250px, 82%); }
+  /* خطوة «متى» هي الأطول، وهذه المسافات تجعلها تدخل شاشة الهاتف */
+  .hint { margin: 14px 0 10px; }
+  .grid { gap: 9px; }
+  /* خطوة «متى» أطول الخطوات، ورسمها هو أول ما يُصغَّر */
+  #step-when .art { width: min(150px, 46%); }
+  .busy { font-size: 13px; line-height: 1.7; padding: 10px 13px; }
+  /* اثنان في الصفّ، فلا يُقطَع أيّ نص */
+  .grid--3, .grid--4 { grid-template-columns: repeat(2, 1fr); }
+  .grid--4 .opt .lbl { font-size: 14.5px; }
+  .ticket__stub { flex-basis: 90px; }
+  .ticket__rows { padding: 11px; }
+  .ticket__rows dd { font-size: 13.5px; }
+}
+
+/* ---------- إيقاف الحركة ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+  .hearts { display: none; }
+}
